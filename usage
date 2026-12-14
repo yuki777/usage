@@ -12,6 +12,7 @@ import math
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -90,6 +91,12 @@ def http_json(url, token, headers, timeout, relogin):
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, TimeoutError):
             raise Unavailable(f"{timeout:g} 秒以内に応答がありません。") from None
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            # 通信はできているので、ネットワークではなく Python 側の証明書設定を案内する
+            raise Unavailable(
+                "HTTPS の証明書を検証できません。Python の CA 証明書の設定を確認してください"
+                "（README「既知の注意点」参照）。"
+            ) from None
         raise Unavailable("接続できません（ネットワークを確認してください）。") from None
 
 

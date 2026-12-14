@@ -9,11 +9,13 @@ import importlib.util
 import io
 import json
 import os
+import ssl
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -389,6 +391,23 @@ class GrokTest(unittest.TestCase):
                 patch.object(usage, "http_json", return_value={"config": {"creditUsagePercent": 5}}) as http:
             usage.fetch_grok(5)
             self.assertEqual(http.call_args.args[3], 2)
+
+
+class HttpJsonTest(unittest.TestCase):
+    def fail_with(self, reason):
+        error = urllib.error.URLError(reason)
+        with patch.object(usage.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(usage.Unavailable) as caught:
+                usage.http_json("https://example.invalid", "token", {}, 5, "")
+        return str(caught.exception)
+
+    def test_certificate_error_is_not_reported_as_network(self):
+        message = self.fail_with(ssl.SSLCertVerificationError("certificate verify failed"))
+        self.assertIn("証明書", message)
+        self.assertNotIn("ネットワーク", message)
+
+    def test_other_connection_errors_point_to_network(self):
+        self.assertIn("ネットワーク", self.fail_with(OSError("unreachable")))
 
 
 if __name__ == "__main__":

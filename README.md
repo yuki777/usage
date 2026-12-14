@@ -197,6 +197,7 @@ Grok  更新中（前回 12/14(月) 10:00）  週間クレジット 35.0% 使用
 ## 既知の注意点
 
 - **SSH 越しで Claude / Gemini が取れない**: ログインキーチェーンが開けないためです。その SSH セッションで `security unlock-keychain ~/Library/Keychains/login.keychain-db` を実行すると取れるようになります。
+- **「HTTPS の証明書を検証できません」と出る**: Python が CA 証明書（サーバー証明書を確かめるための発行元の一覧）を見つけられていません。python.org のインストーラーで入れた Python は macOS のキーチェーンを使わないため、`/Applications/Python 3.x/Install Certificates.command` を一度実行してください。別の CA を使う必要がある環境では、環境変数 `SSL_CERT_FILE` で証明書ファイルを指定できます。
 - **Grok**: 統合版（2.x、Cursor アカウントでログイン）は公式コマンドで取れます。旧来の 1.x は xAI のトークンで課金 API を呼びますが、このトークンは約 6 時間で切れるので、切れたら `grok` を起動して更新してください。
 - **プラン名は表示しません**: Gemini のプランを `agy` から取る手段がないため、4 サービスとも出さないことにしています。
 
