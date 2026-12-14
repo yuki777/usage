@@ -1,0 +1,6 @@
+[tagpr]
+	releaseBranch = main
+	versionFile = usage
+	vPrefix = true
+	majorLabels = major,tagpr:major
+	minorLabels = minor,tagpr:minor
