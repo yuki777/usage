@@ -213,3 +213,19 @@ HTTP エラー時も応答本文は表示せず、状態コードだけを伝え
 ```bash
 python3 tests/test_usage.py
 ```
+
+## リリース
+
+通常の PR を `main` にマージすると、[tagpr](https://github.com/Songmu/tagpr) が
+`usage` の `VERSION` と `CHANGELOG.md` を更新するリリース PR を作成します。未マージのリリース PR が
+ある場合は、そこに次の変更もまとめます。
+
+通常の PR をマージする前に、変更内容に応じてラベルを付けます。
+
+| 変更 | ラベル | 2.1.1 からの更新例 |
+| --- | --- | --- |
+| 不具合修正 | なし | 2.1.2 |
+| 後方互換性のある機能追加 | `tagpr:minor` | 2.2.0 |
+| 互換性を壊す変更 | `tagpr:major` | 3.0.0 |
+
+管理者がリリース PR の差分を確認してマージすると、tagpr が Git タグと GitHub Release を作成します。
