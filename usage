@@ -270,7 +270,11 @@ def fetch_gemini(timeout):
         name = group.get("name", "").replace(" Models", "").replace(" models", "")
         if any(word in name.lower() for word in EXCLUDED_AGY_GROUPS):
             continue  # agy 経由の Claude / GPT 枠は使わないので、表示にも判定にも出さない
-        for bucket in group.get("buckets") or []:
+        # agy は週間を先に返すので、他のサービスと同じく短い期間から並べる（期間が不明な枠は最後）
+        buckets = sorted(
+            group.get("buckets") or [], key=lambda b: minutes_by_window.get(b.get("window"), float("inf"))
+        )
+        for bucket in buckets:
             remaining = bucket.get("remaining_fraction", bucket.get("remainingFraction"))
             if not isinstance(remaining, (int, float)):
                 continue  # 値が無い枠は「0% 使用」と誤表示せず、出さない
