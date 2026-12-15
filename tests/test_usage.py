@@ -103,6 +103,43 @@ class AgentTest(unittest.TestCase):
                 with self.subTest(data=data), self.assertRaises(SystemExit):
                     usage.parse_args([])
 
+    def test_priority_is_read_from_config_only(self):
+        priority = {"grok": -1, "claude:fable": 2}
+        self.path.write_text(json.dumps({"agents": [{"provider": "claude"}, {"provider": "grok"}], "priority": priority}))
+        self.assertEqual(usage.parse_args([])[2], priority)
+        # 表示対象を絞っても、対象外の ID への指定はエラーにしない
+        self.assertEqual(usage.parse_args(["claude"])[2], priority)
+        self.assertEqual(usage.parse_args(["--provider", "grok"])[2], {})
+
+    def test_bad_priority_is_rejected(self):
+        for priority in (None, [], {"grok": "1"}, {"grok": 1.5}, {"grok": True},
+                         {"codex": 1}, {"grok:": 1}, {"grok:Fable": 1}):
+            self.path.write_text(json.dumps({"agents": [{"provider": "grok"}], "priority": priority}))
+            with self.subTest(priority=priority), redirect_stderr(io.StringIO()) as errors, \
+                    self.assertRaises(SystemExit) as error:
+                usage.parse_args([])
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("priority", errors.getvalue())
+
+    def test_priority_reaches_json_and_text(self):
+        self.path.write_text(json.dumps(
+            {"agents": [{"provider": "codex"}, {"provider": "grok"}], "priority": {"grok": -1}}))
+        fetchers = {
+            "codex": ("Codex", lambda timeout: {"rows": [usage.row("週間", 60)]}),
+            "grok": ("Grok", lambda timeout: {"rows": [usage.row("週間", 0)]}),
+        }
+        outputs = []
+        for argv in (["usage", "--json"], ["usage"]):
+            output = io.StringIO()
+            with patch.dict(usage.SERVICES, fetchers), patch.object(sys, "argv", argv), redirect_stdout(output):
+                self.assertEqual(usage.main(), 0)
+            outputs.append(output.getvalue())
+        data = json.loads(outputs[0])
+        self.assertEqual((data["schema"], data["recommended"]), (1, ["codex", "grok"]))
+        self.assertEqual([m["priority"] for m in data["models"]], [0, -1])
+        self.assertEqual(outputs[1].count("（優先度"), 1)
+        self.assertIn("0% 使用で余裕あり（優先度 -1）", outputs[1])
+
     def test_same_source_with_different_ids_is_rejected(self):
         for directory in ([], ["--config-dir", "~/.claude-team"]):
             argv = ["--provider", "claude", *directory, "--provider", "claude", "--id", "team", *directory]
@@ -374,6 +411,29 @@ class JudgeTest(unittest.TestCase):
             {"key": "c", "name": "C", "rows": [usage.row("週間", 5, None, WEEK)]},
         ]
         self.assertEqual([m["id"] for m in usage.judge_models(services, self.now)], ["c", "b", "a"])
+
+    def test_priority_orders_within_same_status(self):
+        services = [
+            {"key": "low", "name": "L", "rows": [usage.row("週間", 0, None, WEEK)]},
+            {"key": "x", "name": "X", "rows": [usage.row("週間", 10, None, WEEK)]},
+            {"key": "y", "name": "Y", "rows": [usage.row("週間", 40, None, WEEK)]},
+            {"key": "warn", "name": "W", "rows": [usage.row("週間", 80, None, WEEK)]},
+        ]
+        models = usage.judge_models(services, self.now, {"low": -1, "warn": 5})
+        self.assertEqual([m["id"] for m in models], ["x", "y", "low", "warn"])
+
+    def test_priority_of_agent_covers_scopes_unless_overridden(self):
+        services = [{"key": "c", "name": "C", "rows": [
+            usage.row("週間", 10, None, WEEK),
+            usage.row("週間（X）", 10, None, WEEK, scope="X"),
+        ]}]  # fmt: skip
+
+        def priorities(priority):
+            return {m["id"]: m["priority"] for m in usage.judge_models(services, self.now, priority)}
+
+        self.assertEqual(priorities({"c": -1}), {"c": -1, "c:x": -1})
+        self.assertEqual(priorities({"c": -1, "c:x": 0}), {"c": -1, "c:x": 0})
+        self.assertEqual(priorities({"c:x": 1, "c:gone": 3}), {"c": 0, "c:x": 1})
 
 
 class GeminiTest(unittest.TestCase):

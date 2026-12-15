@@ -524,11 +524,13 @@ def slug(text):
     return "-".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
 
 
-def judge_models(results, now):
+def judge_models(results, now, priority=None):
     """枠を共有するモデルのまとまりごとに、使ってよいかを判定する。
 
-    並び順がそのまま優先順位: おすすめ → 注意 → 非推奨、同じ判定の中では残りが多い順。
+    並び順がそのまま優先順位: おすすめ → 注意 → 非推奨、同じ判定の中では
+    設定ファイルの priority が大きい順、それも同じなら残りが多い順。
     """
+    priority = priority or {}
     models = []
     for service in results:
         base = {"service": service["key"], "fetched_at": service.get("fetched_at")}
@@ -575,7 +577,10 @@ def judge_models(results, now):
                 "resets_at": datetime.fromtimestamp(reset).astimezone().isoformat() if reset else None,
                 "resets_in_seconds": max(0, int(reset - now)) if reset else None,
             })  # fmt: skip
-    models.sort(key=lambda m: (STATUSES.index(m["status"]), -(m["remaining_percent"] or 0)))
+    for m in models:
+        # モデル別の指定（claude:fable）がなければ、契約全体の指定（claude）を使う
+        m["priority"] = priority.get(m["id"], priority.get(m["service"], 0))
+    models.sort(key=lambda m: (STATUSES.index(m["status"]), -m["priority"], -(m["remaining_percent"] or 0)))
     return models
 
 
@@ -697,10 +702,12 @@ def render_verdicts(models, style, compact):
     for m in models:
         mark, color = marks[m["status"]]
         verdict = style(pad(f"{mark} {STATUS_LABELS[m['status']]}", 10), color, BOLD)
+        # 残りが多いのに下にある（またはその逆の）理由が分かるように添える
+        reason = m["reason"] + (f"（優先度 {m['priority']:+d}）" if m["priority"] else "")
         if compact:  # 狭い端末では理由を次の行に送る
-            lines += [f"  {verdict}  {m['name']}", "      " + style(m["reason"], DIM)]
+            lines += [f"  {verdict}  {m['name']}", "      " + style(reason, DIM)]
         else:
-            lines.append(f"  {verdict}  {pad(m['name'], name_width)}  {style(m['reason'], DIM)}")
+            lines.append(f"  {verdict}  {pad(m['name'], name_width)}  {style(reason, DIM)}")
     return lines
 
 
@@ -746,17 +753,22 @@ def config_path():
     return (base if base.is_absolute() else Path.home() / ".config") / "usage" / "config.json"
 
 
-def configured_agents():
+def load_config():
+    """設定ファイルの (agents, priority) を返す。ファイルがなければ (None, {})。"""
     path = config_path()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return None
+        return None, {}
     except (OSError, ValueError) as exc:
         raise ValueError(f"{path} を読み込めません（{exc}）") from None
     if not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not data["agents"]:
         raise ValueError(f"{path} の agents に1件以上指定してください")
-    return data["agents"]
+    priority = data.get("priority", {})
+    # bool は int の一種なので type で比べる
+    if not isinstance(priority, dict) or any(type(v) is not int for v in priority.values()):
+        raise ValueError(f"{path} の priority には ID ごとの整数を指定してください")
+    return data["agents"], priority
 
 
 AGENT_FIELDS = ("provider", "id", "name", "config-dir")
@@ -780,12 +792,13 @@ class AgentOption(argparse.Action):
 
 
 def select_agents(args):
+    """(対象のエージェント, priority) を返す。--provider の直接指定では設定ファイルを読まない。"""
     if args.agents and args.ids:
         raise ValueError("--provider と位置引数の ID は同時に指定できません")
-    specs = args.agents or configured_agents()
+    specs, priority = (args.agents, {}) if args.agents else load_config()
     if specs is None:
         if not args.ids:
-            return []
+            return [], {}
         specs = [{"provider": key} for key in SERVICES]
     agents = {}
     sources = {}
@@ -820,7 +833,15 @@ def select_agents(args):
     for key in args.ids:
         if key not in agents:
             raise ValueError(f"不明な ID: {key}（指定できるのは {' '.join(agents)}）")
-    return [a for a in agents.values() if not args.ids or a.id in args.ids]
+    for target in priority:
+        key, colon, scope = target.partition(":")
+        # モデル別の枠があるかは取得するまで分からないので、ここでは書式だけを確かめる
+        if key not in agents or (colon and (not scope or scope != slug(scope))):
+            raise ValueError(
+                f"priority の {target} が不正です。agents の ID（{' '.join(agents)}）か、"
+                "claude:fable のようなモデル別の ID（小文字）を指定してください"
+            )
+    return [a for a in agents.values() if not args.ids or a.id in args.ids], priority
 
 
 def parse_args(argv=None):
@@ -843,6 +864,7 @@ def parse_args(argv=None):
 設定ファイルも ID・--provider の指定もない場合は、ヘルプを表示して終了します（終了コード 0）。
 このとき --json 付きなら標準エラーにヘルプを表示し、終了コード 2 を返します。
 設定ファイルは $XDG_CONFIG_HOME/usage/config.json（既定 ~/.config/usage/config.json）です。
+設定ファイルに "priority": {"grok": -1} と書くと、おすすめ判定の並び順を調整できます（既定 0、大きいほど優先）。
 """,
     )
     parser.add_argument("ids", nargs="*", metavar="ID", help="表示するエージェントの ID（複数可）")
@@ -868,17 +890,17 @@ def parse_args(argv=None):
     parser.add_argument("--no-cache", action="store_true", help="キャッシュを使わず、いま取り直す（結果は保存する）")
     args = parser.parse_args(argv)
     try:
-        agents = select_agents(args)
+        agents, priority = select_agents(args)
     except ValueError as exc:
         parser.error(str(exc))
     if not agents:
         parser.print_help(file=sys.stderr if args.json else sys.stdout)
         parser.exit(2 if args.json else 0)
-    return args, agents
+    return args, agents, priority
 
 
 def main():
-    args, agents = parse_args()
+    args, agents, priority = parse_args()
     now = time.time()
     interactive = not args.json and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
     progress = Progress() if interactive else None
@@ -888,7 +910,7 @@ def main():
         if progress:
             progress.clear()
     now = time.time()  # 取得にかかった時間のぶん進める
-    models = judge_models(results, now)
+    models = judge_models(results, now, priority)
 
     if args.json:
         payload = {
