@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.2.0](https://github.com/yuki777/usage/compare/v2.1.2...v2.2.0) - 2026-12-15
+
+- 窓口で日本語を優先し、レビュー・検証の委任先を実装者と別のプロバイダーに限定する by @yuki777 in https://github.com/yuki777/usage/pull/10
+- Gemini の利用枠を5時間・週間の順で表示する by @yuki777 in https://github.com/yuki777/usage/pull/12
+- おすすめ判定の並び順を設定ファイルの priority で調整できるようにする by @yuki777 in https://github.com/yuki777/usage/pull/13
+
 ## [v2.1.2](https://github.com/yuki777/usage/compare/v2.1.1...v2.1.2) - 2026-12-14
 
 - tagpr で usage のバージョン更新とリリース作成を自動化する by @yuki777 in https://github.com/yuki777/usage/pull/8
