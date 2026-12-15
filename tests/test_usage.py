@@ -376,6 +376,26 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual([m["id"] for m in usage.judge_models(services, self.now)], ["c", "b", "a"])
 
 
+class GeminiTest(unittest.TestCase):
+    def test_five_hour_row_comes_before_weekly(self):
+        # agy が返す順（週間が先）のまま渡す
+        groups = {"groups": [
+            {"name": "Gemini Models", "buckets": [
+                {"window": "monthly", "remaining_fraction": 0.5},
+                {"window": "weekly", "remaining_fraction": 0.75},
+                {"window": "5h", "remaining_fraction": 0.25},
+            ]},
+            {"name": "Claude and GPT models", "buckets": [{"window": "5h", "remaining_fraction": 1}]},
+        ]}  # fmt: skip
+        for data in (groups, {"status": "SUCCESS", "command": {"data": groups}}):
+            with self.subTest(keys=list(data)), patch.object(usage, "run_json", return_value=data):
+                rows = usage.fetch_gemini(5)["rows"]
+                self.assertEqual(
+                    [(r["label"], r["used"]) for r in rows],
+                    [("5時間（Gemini）", 75), ("週間（Gemini）", 25), ("monthly（Gemini）", 50)],
+                )
+
+
 class GrokTest(unittest.TestCase):
     def test_official_timeout_skips_fallback(self):
         with patch.object(usage, "grok_official", return_value=None), \
