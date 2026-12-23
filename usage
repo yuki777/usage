@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 EXCLUDED_AGY_GROUPS = ("claude", "gpt")  # agy の枠グループ名にこの語を含むものは扱わない
 WARN, CRIT = 75, 90  # 消費率がこの値以上で黄・赤（判定では「注意」「非推奨」）にする
 PACE_MIN_USED = 50  # これ以上使っていて、期間の経過より速く減っている枠は「注意」にする

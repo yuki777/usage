@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2.2.1](https://github.com/yuki777/usage/compare/v2.2.0...v2.2.1) - 2026-12-23
+
+- Claude のおすすめ判定で「Fable 以外」を「Opus他」に変更 by @yuki777 in https://github.com/yuki777/usage/pull/14
+
 ## [v2.2.0](https://github.com/yuki777/usage/compare/v2.1.2...v2.2.0) - 2026-12-15
 
 - 窓口で日本語を優先し、レビュー・検証の委任先を実装者と別のプロバイダーに限定する by @yuki777 in https://github.com/yuki777/usage/pull/10
