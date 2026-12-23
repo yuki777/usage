@@ -166,7 +166,8 @@ class AgentTest(unittest.TestCase):
         def fetch(timeout, directory=None):
             if directory:
                 raise usage.Unavailable("未ログイン")
-            return {"rows": [usage.row("週間", 10), usage.row("週間", 95, scope="Fable")]}
+            rows = [usage.row("週間", 10), usage.row("週間", 95, scope="Fable")]
+            return {"base_limits_all": True, "rows": rows}
 
         output = io.StringIO()
         with patch.dict(usage.SERVICES, claude=("Claude", fetch)), redirect_stdout(output), \
@@ -177,6 +178,10 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(data["recommended"], ["claude"])
         self.assertCountEqual(data["avoid"], ["claude:fable", "claude-team"])
         self.assertEqual([s["name"] for s in data["services"]], ["Claude Personal", "Claude Team"])
+        models = {m["id"]: m for m in data["models"]}
+        self.assertEqual(models["claude"]["name"], "Claude Personal（Opus他）")
+        self.assertEqual(models["claude"]["excludes"], ["Fable"])
+        self.assertEqual(models["claude:fable"]["name"], "Claude Personal（Fable）")
         self.assertNotIn(self.team, output.getvalue())
 
     def test_help_example_routes_two_accounts_and_keeps_limits_separate(self):

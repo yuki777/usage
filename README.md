@@ -16,9 +16,9 @@ Codex
   週間              ██░┃░░░░░░░░░░░░░░░░░░░░    7.0% 使用  残り  93.0%  ↻ 12/19(土) 11:04  あと6日2時間
 
 おすすめ判定（上にあるものほど優先）
-  ✓ おすすめ  Codex                 週間は 7% 使用で余裕あり
-  ✓ おすすめ  Claude（Fable 以外）  週間（全モデル）は 51% 使用で余裕あり
-  ✗ 非推奨    Claude（Fable）       週間（Fable）が枯渇間近・95% 使用（12/14(月) 10:00 にリセット）
+  ✓ おすすめ  Codex             週間は 7% 使用で余裕あり
+  ✓ おすすめ  Claude（Opus他）  週間（全モデル）は 51% 使用で余裕あり
+  ✗ 非推奨    Claude（Fable）   週間（Fable）が枯渇間近・95% 使用（12/14(月) 10:00 にリセット）
 ```
 
 ## 必要なもの
@@ -163,7 +163,7 @@ usage claude-team --json    # 会社契約だけを JSON で出力
     {
       "id": "claude",
       "service": "claude",
-      "name": "Claude（Fable 以外）",
+      "name": "Claude（Opus他）",
       "scope": null,
       "excludes": ["Fable"],
       "status": "recommended",
@@ -182,7 +182,7 @@ usage claude-team --json    # 会社契約だけを JSON で出力
 ```
 
 - `id` は枠のまとまりの名前で、モデル名そのものではありません。既定の例は `claude`、`claude:fable`、`codex`、`gemini`、`grok` です。
-- `claude` は、別枠を持つモデル（`excludes` に入るもの。いまは Fable）を含みません。
+- `claude` は、`excludes` にあるモデルを含みません。別枠が Fable だけの場合、おすすめ判定と JSON の `models[].name` では、Opus など Fable 以外のモデルを「Opus他」と表示します。
 - `models` と `recommended` の並び順が優先順位です。判定の軽い順、同じ判定の中では `priority`（設定ファイルの優先度。既定 0）が大きい順、それも同じなら残りが多い順に並びます。
 - 取得に失敗したサービスは、id がエージェント ID の 1 件だけになり、`avoid` で `reason` に失敗内容が入ります。
 - `services` には、サービスごとの枠の生データ（`rows`）と、キャッシュを使ったかどうか（`cached`）が入ります。
