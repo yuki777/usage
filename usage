@@ -562,7 +562,9 @@ def judge_models(results, now, priority=None):
             if scope is not None:
                 name += f"（{scope}）"
             elif excludes and service.get("base_limits_all"):
-                name += f"（{'・'.join(excludes)} 以外）"
+                fable_only = len(excludes) == 1 and excludes[0].lower() == "fable"
+                label = "Opus他" if fable_only else f"{'・'.join(excludes)} 以外"
+                name += f"（{label}）"
             models.append({
                 **base,
                 "id": service["key"] if scope is None else f"{service['key']}:{slug(scope)}",
